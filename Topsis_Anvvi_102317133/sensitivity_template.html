@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TOPSIS · Sensitivity Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:#0b0c10; --surface:#13151c; --border:#1f2130;
+    --accent:#00e5ff; --accent2:#ff6b6b; --accent3:#ffe066;
+    --text:#e8eaf0; --muted:#6b7280;
+    --rank1:#00e5ff; --rank2:#66ffcc; --rank3:#ffe066;
+    --up:#4ade80; --down:#ff6b6b; --same:#6b7280;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+  .container{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:40px 24px 80px;}
+  header{margin-bottom:48px;}
+  .eyebrow{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.18em;color:var(--accent);text-transform:uppercase;margin-bottom:10px;}
+  h1{font-size:clamp(2rem,5vw,3.4rem);font-weight:800;line-height:1.05;letter-spacing:-.02em;}
+  h1 span{color:var(--accent);}
+  .subtitle{margin-top:12px;color:var(--muted);font-size:15px;font-weight:400;max-width:560px;line-height:1.6;}
+  .source-tag{display:inline-block;margin-top:10px;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:3px 10px;border-radius:4px;letter-spacing:.1em;}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start;}
+  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;}
+  .card-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:24px;}
+  .slider-group{display:flex;flex-direction:column;gap:20px;}
+  .slider-row{display:flex;flex-direction:column;gap:8px;}
+  .slider-header{display:flex;justify-content:space-between;align-items:center;}
+  .slider-label{font-size:13px;font-weight:600;letter-spacing:.04em;}
+  .slider-meta{display:flex;align-items:center;gap:10px;}
+  .impact-badge{font-family:'DM Mono',monospace;font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500;}
+  .impact-pos{background:rgba(74,222,128,.15);color:#4ade80;border:1px solid rgba(74,222,128,.3);}
+  .impact-neg{background:rgba(255,107,107,.15);color:#ff6b6b;border:1px solid rgba(255,107,107,.3);}
+  .weight-val{font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);min-width:32px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;background:var(--border);outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px rgba(0,229,255,.5);transition:transform .15s,box-shadow .15s;}
+  input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25);box-shadow:0 0 18px rgba(0,229,255,.8);}
+  .slider-track-wrap{position:relative;padding-bottom:2px;}
+  .slider-fill{position:absolute;top:50%;left:0;height:4px;background:linear-gradient(90deg,var(--accent),#0099bb);border-radius:2px;transform:translateY(-50%);pointer-events:none;transition:width .1s;}
+  .reset-btn{width:100%;margin-top:8px;padding:10px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+  .reset-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .right-panel{display:flex;flex-direction:column;gap:24px;}
+  .rank-list{display:flex;flex-direction:column;gap:8px;}
+  .rank-row{display:grid;grid-template-columns:36px 1fr 90px 56px 36px;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.02);transition:all .3s;position:relative;overflow:hidden;}
+  .rank-row::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;background:var(--border);transition:background .3s;}
+  .rank-row.rank-1::before{background:var(--rank1);} .rank-row.rank-2::before{background:var(--rank2);} .rank-row.rank-3::before{background:var(--rank3);}
+  .rank-row.rank-1{border-color:rgba(0,229,255,.2);background:rgba(0,229,255,.04);}
+  .rank-row.rank-2{border-color:rgba(102,255,204,.12);} .rank-row.rank-3{border-color:rgba(255,224,102,.1);}
+  .rank-num{font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:var(--muted);text-align:center;}
+  .rank-row.rank-1 .rank-num{color:var(--rank1);} .rank-row.rank-2 .rank-num{color:var(--rank2);} .rank-row.rank-3 .rank-num{color:var(--rank3);}
+  .alt-name{font-size:15px;font-weight:700;letter-spacing:.02em;}
+  .score-bar-wrap{position:relative;height:6px;background:var(--border);border-radius:3px;}
+  .score-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),#66ffcc);transition:width .4s cubic-bezier(.4,0,.2,1);}
+  .score-val{font-family:'DM Mono',monospace;font-size:12px;color:var(--accent);text-align:right;}
+  .delta-badge{display:flex;align-items:center;justify-content:center;gap:3px;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;padding:3px 6px;border-radius:5px;min-width:32px;}
+  .delta-up{color:var(--up);background:rgba(74,222,128,.12);} .delta-down{color:var(--down);background:rgba(255,107,107,.12);} .delta-same{color:var(--same);background:rgba(107,114,128,.1);}
+  .stability-title{font-size:13px;font-weight:600;margin-bottom:16px;color:var(--muted);}
+  .stability-title span{color:var(--text);}
+  .chart-wrap{position:relative;width:100%;height:220px;}
+  canvas{width:100%!important;}
+  .insight-box{background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.15);border-radius:12px;padding:16px 20px;font-size:13px;line-height:1.6;color:var(--muted);min-height:56px;transition:all .3s;}
+  .insight-box strong{color:var(--accent);} .insight-box .highlight{color:var(--text);font-weight:600;}
+  @keyframes slideIn{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:translateX(0);}}
+  .rank-row{animation:slideIn .3s ease both;}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <p class="eyebrow">Multi-Criteria Decision Analysis</p>
+    <h1>TOPSIS <span>Sensitivity</span><br>Analysis</h1>
+    <p class="subtitle">Drag the weight sliders to see how rankings shift in real time. Discover which criteria drive your decisions.</p>
+    <span class="source-tag">SOURCE: {{SOURCE_FILE}}</span>
+  </header>
+  <div class="grid">
+    <div class="card" id="sliderCard">
+      <p class="card-title">Criterion Weights</p>
+      <div class="slider-group" id="sliders"></div>
+      <button class="reset-btn" onclick="resetWeights()">↺ Reset to original weights</button>
+    </div>
+    <div class="right-panel">
+      <div class="card">
+        <p class="card-title">Live Rankings</p>
+        <div class="rank-list" id="rankList"></div>
+      </div>
+      <div class="card">
+        <p class="card-title">Rank Stability — Sweep Analysis</p>
+        <p class="stability-title">Rank of each alternative as weight of <span id="sweepLabel"></span> varies 0 → 5 <span style="font-size:11px;color:var(--muted);margin-left:6px">(other weights fixed)</span></p>
+        <div class="chart-wrap"><canvas id="stabilityChart"></canvas></div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap" id="sweepBtns"></div>
+      </div>
+      <div class="insight-box" id="insightBox">Adjust any weight slider to see a natural-language insight about how rankings shift.</div>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── Data injected by topsis.py ──────────────────────────────────────────────
+const ALTERNATIVES = {{ALTERNATIVES}};
+const CRITERIA     = {{CRITERIA}};
+const IMPACTS      = {{IMPACTS}};
+const INIT_WEIGHTS = {{INIT_WEIGHTS}};   // normalised weights (sum = 1)
+const RAW_MATRIX   = {{RAW_MATRIX}};
+// ────────────────────────────────────────────────────────────────────────────
+
+let weights   = [...INIT_WEIGHTS];
+let baseRanks = null;
+let sweepCol  = 0;
+let chart     = null;
+const PALETTE = ['#00e5ff','#ff6b6b','#ffe066','#66ffcc','#a78bfa','#fb923c','#f472b6','#34d399'];
+
+// ── TOPSIS engine (mirrors Python logic exactly, including weight normalisation
+//    and 0/0 guard so the dashboard is always in sync with topsis.py) ─────────
+function runTopsis(w) {
+  const n = RAW_MATRIX.length, m = CRITERIA.length;
+
+  // Normalise weights so they sum to 1
+  const wSum = w.reduce((a, b) => a + b, 0) || 1;
+  const wn   = w.map(v => v / wSum);
+
+  // Column-wise Euclidean normalisation
+  const denom = Array(m).fill(0);
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) denom[j] += RAW_MATRIX[i][j] ** 2;
+  for (let j = 0; j < m; j++) denom[j] = Math.sqrt(denom[j]) || 1;
+  const norm     = RAW_MATRIX.map(r => r.map((v, j) => v / denom[j]));
+  const weighted = norm.map(r => r.map((v, j) => v * wn[j]));
+
+  // Ideal best & worst
+  const best = Array(m).fill(0), worst = Array(m).fill(0);
+  for (let j = 0; j < m; j++) {
+    const col = weighted.map(r => r[j]);
+    const mx = Math.max(...col), mn = Math.min(...col);
+    best[j]  = IMPACTS[j] === '+' ? mx : mn;
+    worst[j] = IMPACTS[j] === '+' ? mn : mx;
+  }
+
+  // Distances
+  const distBest  = weighted.map(r => Math.sqrt(r.reduce((s, v, j) => s + (v - best[j])  ** 2, 0)));
+  const distWorst = weighted.map(r => Math.sqrt(r.reduce((s, v, j) => s + (v - worst[j]) ** 2, 0)));
+
+  // Score — guard against 0/0 (identical alternatives)
+  const score = distBest.map((db, i) => {
+    const denom = db + distWorst[i];
+    return denom === 0 ? 0 : distWorst[i] / denom;
+  });
+
+  // Rank
+  const indexed = score.map((s, i) => ({ i, s })).sort((a, b) => b.s - a.s);
+  const rankArr = Array(n);
+  indexed.forEach(({ i }, r) => rankArr[i] = r + 1);
+  return { score, rank: rankArr };
+}
+
+function buildSliders() {
+  const container = document.getElementById('sliders');
+  CRITERIA.forEach((c, j) => {
+    const div = document.createElement('div');
+    div.className = 'slider-row';
+    const displayW = (weights[j] * CRITERIA.length).toFixed(1); // show un-normalised for UX
+    const pct = (weights[j] * 100 / Math.max(...weights) * 0.95).toFixed(1);
+    div.innerHTML = `
+      <div class="slider-header">
+        <span class="slider-label">${c}</span>
+        <div class="slider-meta">
+          <span class="impact-badge ${IMPACTS[j] === '+' ? 'impact-pos' : 'impact-neg'}">${IMPACTS[j] === '+' ? '▲ beneficial' : '▼ cost'}</span>
+          <span class="weight-val" id="wval-${j}">${displayW}</span>
+        </div>
+      </div>
+      <div class="slider-track-wrap">
+        <div class="slider-fill" id="sfill-${j}" style="width:${pct}%"></div>
+        <input type="range" min="0" max="5" step="0.1" value="${displayW}" id="slider-${j}" oninput="onSlider(${j}, this.value)"/>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+function onSlider(j, val) {
+  const raw = parseFloat(val);
+  document.getElementById(`wval-${j}`).textContent = raw.toFixed(1);
+  document.getElementById(`sfill-${j}`).style.width = (raw / 5 * 100) + '%';
+  // Store as raw; runTopsis normalises internally
+  weights[j] = raw / CRITERIA.length;
+  render();
+}
+
+function resetWeights() {
+  weights = [...INIT_WEIGHTS];
+  CRITERIA.forEach((_, j) => {
+    const displayW = (weights[j] * CRITERIA.length).toFixed(1);
+    document.getElementById(`slider-${j}`).value = displayW;
+    document.getElementById(`wval-${j}`).textContent = displayW;
+    document.getElementById(`sfill-${j}`).style.width = (weights[j] * 100 / Math.max(...weights) * 0.95) + '%';
+  });
+  baseRanks = null;
+  render();
+}
+
+function render() {
+  const { score, rank } = runTopsis(weights);
+  const sorted = ALTERNATIVES
+    .map((name, i) => ({ name, i, score: score[i], rank: rank[i] }))
+    .sort((a, b) => a.rank - b.rank);
+  const list = document.getElementById('rankList');
+  list.innerHTML = '';
+  sorted.forEach(({ name, i, score: s, rank: r }, idx) => {
+    const prevRank = baseRanks ? baseRanks[i] : r;
+    const delta    = prevRank - r;
+    const deltaHtml = delta === 0
+      ? `<span class="delta-badge delta-same">—</span>`
+      : delta > 0
+        ? `<span class="delta-badge delta-up">▲${delta}</span>`
+        : `<span class="delta-badge delta-down">▼${Math.abs(delta)}</span>`;
+    const pct = (s * 100).toFixed(1);
+    const row = document.createElement('div');
+    row.className = `rank-row rank-${Math.min(r, 4)}`;
+    row.style.animationDelay = `${idx * 30}ms`;
+    row.innerHTML = `
+      <span class="rank-num">${r}</span>
+      <span class="alt-name">${name}</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%"></div></div>
+      <span class="score-val">${s.toFixed(4)}</span>
+      ${deltaHtml}`;
+    list.appendChild(row);
+  });
+  if (!baseRanks) baseRanks = [...rank];
+  updateInsight(rank, score, sorted);
+  updateSweepChart();
+}
+
+function updateInsight(rank, score, sorted) {
+  const box = document.getElementById('insightBox');
+  if (!baseRanks) return;
+  let biggest = null;
+  ALTERNATIVES.forEach((name, i) => {
+    const delta = baseRanks[i] - rank[i];
+    if (!biggest || Math.abs(delta) > Math.abs(biggest.delta)) biggest = { name, delta, from: baseRanks[i], to: rank[i] };
+  });
+  let changedJ = 0, changedMax = 0;
+  weights.forEach((w, j) => { if (Math.abs(w - INIT_WEIGHTS[j]) > changedMax) { changedMax = Math.abs(w - INIT_WEIGHTS[j]); changedJ = j; } });
+  const leader = sorted[0];
+  const top3   = sorted.slice(0, 3).map(x => x.name).join(', ');
+  if (biggest && Math.abs(biggest.delta) >= 1) {
+    const dir = biggest.delta > 0 ? 'climbed' : 'dropped';
+    box.innerHTML = `As the weight of <strong>${CRITERIA[changedJ]}</strong> changes, <span class="highlight">${biggest.name}</span> has <strong>${dir}</strong> from rank <strong>${biggest.from}</strong> → rank <strong>${biggest.to}</strong>.<br><br><span class="highlight">${leader.name}</span> leads with score <strong>${leader.score.toFixed(4)}</strong>. Top 3: <strong>${top3}</strong>.`;
+  } else {
+    box.innerHTML = `Current weights keep rankings <strong>stable</strong>. <span class="highlight">${leader.name}</span> remains #1 with score <strong>${leader.score.toFixed(4)}</strong>. Try pushing a weight to an extreme to observe rank instability.`;
+  }
+}
+
+function buildSweepBtns() {
+  const wrap = document.getElementById('sweepBtns');
+  CRITERIA.forEach((c, j) => {
+    const btn = document.createElement('button');
+    btn.textContent = c; btn.id = `sbtn-${j}`;
+    btn.style.cssText = `padding:5px 14px;border-radius:6px;border:1px solid var(--border);background:${j===0?'rgba(0,229,255,.15)':'transparent'};color:${j===0?'var(--accent)':'var(--muted)'};font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s;letter-spacing:.08em;`;
+    btn.onclick = () => setSweepCol(j);
+    wrap.appendChild(btn);
+  });
+  document.getElementById('sweepLabel').textContent = CRITERIA[0];
+}
+
+function setSweepCol(j) {
+  sweepCol = j;
+  document.getElementById('sweepLabel').textContent = CRITERIA[j];
+  CRITERIA.forEach((_, k) => {
+    const btn = document.getElementById(`sbtn-${k}`);
+    btn.style.background = k === j ? 'rgba(0,229,255,.15)' : 'transparent';
+    btn.style.color       = k === j ? 'var(--accent)'       : 'var(--muted)';
+  });
+  updateSweepChart();
+}
+
+function buildSweepChart() {
+  const ctx = document.getElementById('stabilityChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line', data: { labels: [], datasets: [] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#6b7280', font: { family: "'DM Mono',monospace", size: 11 }, boxWidth: 12, padding: 12 } },
+        tooltip: {
+          backgroundColor: '#13151c', borderColor: '#1f2130', borderWidth: 1,
+          titleColor: '#e8eaf0', bodyColor: '#6b7280',
+          callbacks: {
+            title: items => `${CRITERIA[sweepCol]} weight = ${items[0].label}`,
+            label: item  => ` ${item.dataset.label}: Rank ${item.raw}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,.04)' }, ticks: { color: '#6b7280', font: { family: "'DM Mono',monospace", size: 10 } } },
+        y: { reverse: true, min: 1, max: ALTERNATIVES.length,
+             ticks: { stepSize: 1, color: '#6b7280', font: { family: "'DM Mono',monospace", size: 10 }, callback: v => `#${v}` },
+             grid: { color: 'rgba(255,255,255,.04)' } }
+      }
+    }
+  });
+  updateSweepChart();
+}
+
+function updateSweepChart() {
+  if (!chart) return;
+  const steps   = 26;
+  const wValues = Array.from({ length: steps }, (_, k) => parseFloat((k * 5 / (steps - 1)).toFixed(2)));
+  const ranksByAlt = ALTERNATIVES.map(() => []);
+  wValues.forEach(wv => {
+    const w = [...weights];
+    w[sweepCol] = wv / CRITERIA.length;   // keep same normalisation scale
+    const { rank } = runTopsis(w);
+    ALTERNATIVES.forEach((_, i) => ranksByAlt[i].push(rank[i]));
+  });
+  chart.data.labels   = wValues.map(v => v.toFixed(1));
+  chart.data.datasets = ALTERNATIVES.map((name, i) => ({
+    label: name, data: ranksByAlt[i],
+    borderColor: PALETTE[i], backgroundColor: PALETTE[i] + '22',
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.3, fill: false,
+  }));
+  const nearestIdx = wValues.reduce(
+    (best, v, k) => Math.abs(v - weights[sweepCol] * CRITERIA.length) < Math.abs(wValues[best] - weights[sweepCol] * CRITERIA.length) ? k : best, 0
+  );
+  chart.data.datasets.forEach(ds => {
+    ds.pointBackgroundColor = ds.data.map((_, k) => k === nearestIdx ? ds.borderColor : 'transparent');
+    ds.pointRadius          = ds.data.map((_, k) => k === nearestIdx ? 5 : 0);
+  });
+  chart.update();
+}
+
+buildSliders();
+buildSweepBtns();
+render();
+buildSweepChart();
+</script>
+</body>
+</html>
